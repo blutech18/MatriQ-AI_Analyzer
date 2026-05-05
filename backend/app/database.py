@@ -23,7 +23,13 @@ def _sqlite_path() -> str:
 
 def _translate_sql(query: str) -> str:
     if _use_sqlite():
-        return query.replace('%s', '?')
+        import re
+        query = query.replace('%s', '?')
+        # Strip PostgreSQL type casts e.g. ::text, ::integer
+        query = re.sub(r'::[a-zA-Z_]+', '', query)
+        # Strip NULLS LAST / NULLS FIRST (unsupported in SQLite)
+        query = re.sub(r'\bNULLS\s+(?:LAST|FIRST)\b', '', query, flags=re.IGNORECASE)
+        return query
     return query
 
 
@@ -134,16 +140,31 @@ def init_db() -> None:
     execute(
         '''
         CREATE TABLE IF NOT EXISTS samples (
-            sample_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id TEXT,
+            sample_id TEXT PRIMARY KEY,
             client_name TEXT NOT NULL,
+            project_id TEXT,
             project_reference TEXT,
+            branch_id TEXT,
+            registered_by TEXT,
+            registered_by_user_id TEXT,
+            registered_by_role TEXT,
             material_type TEXT NOT NULL,
+            ai_predicted_label TEXT,
+            ai_confidence_score REAL,
+            model_version TEXT,
+            status TEXT DEFAULT 'Registered',
             current_state TEXT DEFAULT 'Registered',
-            branch_id INTEGER,
-            registered_by INTEGER,
-            image_path TEXT NOT NULL,
+            decision TEXT,
+            device_metadata TEXT,
+            original_filename TEXT,
+            image_sha256 TEXT,
+            notes TEXT,
             is_immutable INTEGER DEFAULT 0,
-            intake_timestamp TEXT DEFAULT CURRENT_TIMESTAMP
+            intake_timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+            image_path TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
         '''
     )
